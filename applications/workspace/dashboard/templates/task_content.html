@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ task_id }} Content -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>{{ task_id }}</h1>
+
+<h2>Skills</h2>
+{% if skills %}
+<table>
+    <thead>
+        <tr><th>Name</th><th>Description</th><th>Tags</th></tr>
+    </thead>
+    <tbody>
+        {% for s in skills %}
+        <tr>
+            <td><code>{{ s.name }}</code></td>
+            <td>{{ s.description or "" }}</td>
+            <td>{{ s.tags | join(", ") if s.tags else "" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No skills found.</p>
+{% endif %}
+
+<h2>Memories</h2>
+{% if memories %}
+<table>
+    <thead>
+        <tr><th>Name</th><th>Description</th><th>Tags</th></tr>
+    </thead>
+    <tbody>
+        {% for m in memories %}
+        <tr>
+            <td><code>{{ m.name }}</code></td>
+            <td>{{ m.description or "" }}</td>
+            <td>{{ m.tags | join(", ") if m.tags else "" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No memories found.</p>
+{% endif %}
+
+<form action="/tasks/{{ task_id }}/validate" method="post" style="margin-top: 2rem;">
+    <button type="submit">Validate</button>
+</form>
+
+<p style="margin-top: 1.5rem;"><a href="/tasks">&larr; Back to tasks</a></p>
+{% endblock %}

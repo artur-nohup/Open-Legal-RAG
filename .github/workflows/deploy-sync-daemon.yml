@@ -1,0 +1,103 @@
+#===============================================================================
+# Deploy: Sync Daemon
+# Packages the sync-daemon code, uploads to blob storage, and triggers
+# sync-update on the VPN gateway VM via az vm run-command.
+#
+# The VM cloud-init handles bootstrap (packages, ODBC, user, venv, fstab).
+# This workflow handles application code deployment.
+#===============================================================================
+
+name: "Deploy: Sync Daemon"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/sync-daemon/**'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy Sync Daemon
+    runs-on: ubuntu-latest
+    environment: development
+    concurrency:
+      group: deploy-sync-daemon
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Package sync-daemon
+        run: |
+          # Create tarball with the expected structure:
+          #   sync-daemon/doc_sync/
+          #   sync-daemon/requirements.txt
+          #   sync-daemon/doc-sync.service
+          tar czf /tmp/sync-daemon-latest.tar.gz \
+            -C applications \
+            sync-daemon/doc_sync \
+            sync-daemon/requirements.txt \
+            sync-daemon/doc-sync.service \
+            sync-daemon/doc-sync-reconcile.service \
+            sync-daemon/doc-sync-reconcile.timer
+
+          echo "Tarball contents:"
+          tar tzf /tmp/sync-daemon-latest.tar.gz | head -20
+          ls -lh /tmp/sync-daemon-latest.tar.gz
+
+      - name: Ensure blob container exists
+        run: |
+          az storage container create \
+            --account-name REDACTED \
+            --name sync-daemon \
+            --auth-mode login \
+            2>/dev/null || true
+
+      - name: Upload to blob storage
+        run: |
+          az storage blob upload \
+            --account-name REDACTED \
+            --container-name sync-daemon \
+            --name sync-daemon-latest.tar.gz \
+            --file /tmp/sync-daemon-latest.tar.gz \
+            --overwrite \
+            --auth-mode login
+
+          # Also upload a versioned copy for rollback
+          az storage blob upload \
+            --account-name REDACTED \
+            --container-name sync-daemon \
+            --name "sync-daemon-${{ github.sha }}.tar.gz" \
+            --file /tmp/sync-daemon-latest.tar.gz \
+            --overwrite \
+            --auth-mode login
+
+      - name: Deploy to VM via run-command
+        run: |
+          az vm run-command invoke \
+            --resource-group REDACTED \
+            --name REDACTED \
+            --command-id RunShellScript \
+            --scripts "sync-update" \
+            --query 'value[0].message' -o tsv
+
+      - name: Output Summary
+        run: |
+          echo "## Deploy Complete: sync-daemon" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Blob**: \`REDACTED/sync-daemon/sync-daemon-latest.tar.gz\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **SHA**: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **VM**: \`REDACTED\` updated via run-command" >> $GITHUB_STEP_SUMMARY

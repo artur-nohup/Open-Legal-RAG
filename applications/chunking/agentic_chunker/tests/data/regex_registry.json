@@ -1,0 +1,32 @@
+{
+  "groups": [
+    {
+      "canonical": "\\s*\"",
+      "patterns": [
+        "^\\s*\""
+      ],
+      "usage_count": 1
+    },
+    {
+      "canonical": "\\s*Place:",
+      "patterns": [
+        "^\\s*Place:"
+      ],
+      "usage_count": 2
+    },
+    {
+      "canonical": "\\s*Other Party:",
+      "patterns": [
+        "^\\s*Other Party:"
+      ],
+      "usage_count": 1
+    },
+    {
+      "canonical": "1\\. Confidentiality|Ac{2}uracy of Information|Auction Proces{2}, Termination of Negotiations|Authorized Contacts|Contract for the Benefit of a Third Party|Financing Sources, Insurers|Miscel{2}aneous|Non-Solicitation|Required Disclosure|Term and Termination",
+      "patterns": [
+        "^(1\\. Confidentiality|Required Disclosure|Accuracy of Information|Authorized Contacts|Auction Process, Termination of Negotiations|Non-Solicitation|Financing Sources, Insurers|Contract for the Benefit of a Third Party|Term and Termination|Miscellaneous)$"
+      ],
+      "usage_count": 1
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+openai==2.24.0
+pydantic
+pydantic-settings
+fastapi
+uvicorn[standard]
+python-multipart
+jinja2
+greenery
+sentry-sdk>=2.44.0

@@ -1,0 +1,29 @@
+#===============================================================================
+# Deploy: WS Orchestrator
+# Triggers build & deploy when application code changes.
+#===============================================================================
+
+name: "Deploy: WS Orchestrator"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/workspace/orchestrator/**'
+      - 'applications/shared/sentry_config.py'
+      - 'applications/shared/resource_metrics.py'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: ws-orchestrator
+      app-path: applications/workspace/orchestrator
+      build-contexts: |
+        shared=applications/shared
+    secrets: inherit

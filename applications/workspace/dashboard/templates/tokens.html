@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Tokens -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>Tokens</h1>
+
+<h2>Create Token</h2>
+<form action="/tokens/create" method="post" class="form-inline">
+    <input type="text" name="task_ids" placeholder="Task IDs (comma-separated, or leave blank for all)">
+    <label>Activation window
+        <select name="activation_window_hours">
+            <option value="24">24 hours</option>
+            <option value="72">3 days</option>
+            <option value="168" selected>7 days</option>
+            <option value="720">30 days</option>
+        </select>
+    </label>
+    <label>Usage lifetime
+        <select name="usage_lifetime_hours">
+            <option value="1">1 hour</option>
+            <option value="8">8 hours</option>
+            <option value="24" selected>24 hours</option>
+            <option value="168">7 days</option>
+            <option value="720">30 days</option>
+        </select>
+    </label>
+    <label>Count
+        <input type="number" name="count" value="1" min="1" max="100" style="width:60px">
+    </label>
+    <button type="submit">Create</button>
+</form>
+
+<h2>Revoke Token</h2>
+<form action="/tokens/revoke" method="post" class="form-inline">
+    <input type="text" name="token_string" placeholder="Paste full token string to revoke" required style="min-width:400px">
+    <button type="submit" class="btn-danger">Revoke</button>
+</form>
+
+{% if tokens %}
+<h2>Existing Tokens</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Token</th>
+            <th>Task Scope</th>
+            <th>Created</th>
+            <th>Activation Window</th>
+            <th>Usage Lifetime</th>
+            <th>First Used</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for t in tokens %}
+        <tr>
+            <td><code>{{ t.token_display }}</code></td>
+            <td>{{ t.task_ids | join(", ") if t.task_ids else "all" }}</td>
+            <td>{{ t.created_at[:19] }}</td>
+            <td>{{ t.activation_window_hours }}h</td>
+            <td>{{ t.usage_lifetime_hours }}h</td>
+            <td>{{ t.first_used_at[:19] if t.first_used_at else "never" }}</td>
+            <td>
+                {% if t.revoked %}
+                <span class="badge badge-failed">revoked</span>
+                {% elif t.expired %}
+                <span class="badge badge-timed_out">expired</span>
+                {% else %}
+                <span class="badge badge-ready">active</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No tokens created yet.</p>
+{% endif %}
+{% endblock %}

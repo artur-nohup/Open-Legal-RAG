@@ -1,0 +1,5 @@
+pymssql>=2.2.11
+pyodbc>=5.1.0
+azure-storage-blob>=12.19.0
+azure-identity>=1.15.0
+sentry-sdk>=2.44.0

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Tasks -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>Tasks</h1>
+
+<p><a href="/tasks/new"><button>New Task</button></a></p>
+
+{% if tasks %}
+<table>
+    <thead>
+        <tr><th>Task ID</th><th>Description</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+        {% for t in tasks %}
+        <tr>
+            <td><code>{{ t.task_id }}</code></td>
+            <td>{{ t.description[:200] }}</td>
+            <td>
+                <a href="/tasks/{{ t.task_id }}/content">Content</a>
+                &middot;
+                <a href="/merge/{{ t.task_id }}">Branches</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No tasks found. <a href="/tasks/new">Create one</a> to get started.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,39 @@
+#===============================================================================
+# Deploy: Chunking Worker
+# Triggers build & deploy when chunking worker or shared chunker code changes.
+#===============================================================================
+
+name: "Deploy: Chunking Worker"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/chunking/chunking_worker/**'
+      - 'applications/chunking/agentic_chunker/core/**'
+      - 'applications/chunking/agentic_chunker/llm/**'
+      - 'applications/chunking/agentic_chunker/storage/settings.py'
+      - 'applications/shared/health_probe.py'
+      - 'applications/shared/llm_span.py'
+      - 'applications/shared/pipeline_common.py'
+      - 'applications/shared/pipeline_worker.py'
+      - 'applications/shared/queue_worker.py'
+      - 'applications/shared/rate_limiter.py'
+      - 'applications/shared/resource_metrics.py'
+      - 'applications/shared/sentry_config.py'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: chunking-worker
+      app-path: applications/chunking/chunking_worker
+      build-contexts: |
+        shared=applications/shared
+        agentic_chunker=applications/chunking/agentic_chunker
+    secrets: inherit

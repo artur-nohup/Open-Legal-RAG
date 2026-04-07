@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Overview -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>Workspace Overview</h1>
+
+<div class="cards">
+    <div class="card">
+        <h3>Server</h3>
+        <p class="stat">{{ health.get("status", "unknown") }}</p>
+        <p class="detail">{{ server_url }}</p>
+    </div>
+    <div class="card">
+        <h3>Active Sessions</h3>
+        <p class="stat">{{ sessions | length }}</p>
+    </div>
+    <div class="card">
+        <h3>Tasks</h3>
+        <p class="stat">{{ tasks | length }}</p>
+    </div>
+</div>
+
+{% if sessions %}
+<h2>Active Sessions</h2>
+<table>
+    <thead>
+        <tr><th>Session ID</th><th>Task</th><th>Status</th><th>Created</th></tr>
+    </thead>
+    <tbody>
+        {% for s in sessions %}
+        <tr>
+            <td><code>{{ s.session_id }}</code></td>
+            <td>{{ s.task_id }}</td>
+            <td><span class="badge badge-{{ s.status }}">{{ s.status }}</span></td>
+            <td>{{ s.created_at[:19] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+{% if tasks %}
+<h2>Tasks</h2>
+<table>
+    <thead>
+        <tr><th>Task ID</th><th>Description</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+        {% for t in tasks %}
+        <tr>
+            <td><code>{{ t.task_id }}</code></td>
+            <td>{{ t.description[:100] }}</td>
+            <td><a href="/merge/{{ t.task_id }}">Merge</a></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}

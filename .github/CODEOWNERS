@@ -1,0 +1,3 @@
+# Require explicit review for any changes to client data storage
+infrastructure/modules/storage-account/client-storage/ @REDACTED
+infrastructure/environments/dev/client-storage.tf @REDACTED

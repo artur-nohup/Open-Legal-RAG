@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sessions -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>Sessions</h1>
+{% if sessions %}
+<table>
+    <thead>
+        <tr><th>Session ID</th><th>Task</th><th>Status</th><th>Created</th></tr>
+    </thead>
+    <tbody>
+        {% for s in sessions %}
+        <tr>
+            <td><code>{{ s.session_id }}</code></td>
+            <td>{{ s.task_id }}</td>
+            <td><span class="badge badge-{{ s.status }}">{{ s.status }}</span></td>
+            <td>{{ s.created_at[:19] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No active sessions.</p>
+{% endif %}
+{% endblock %}

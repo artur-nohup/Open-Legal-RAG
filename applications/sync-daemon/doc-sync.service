@@ -1,0 +1,36 @@
+[Unit]
+Description=Corporate Document Sync Daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sync
+Group=sync
+WorkingDirectory=/opt/sync
+ExecStart=/opt/sync/venv/bin/python -m doc_sync.main
+Restart=on-failure
+RestartSec=30
+MemoryMax=512M
+
+# Environment
+EnvironmentFile=-/etc/sync-daemon/sentry.env
+Environment=STATE_DB_PATH=/opt/sync/state.db
+Environment=LOCK_FILE=/opt/sync/sync.lock
+Environment=SMB_MOUNT=/mnt/dms
+Environment=KEY_VAULT_NAME=REDACTED
+Environment=BLOB_STORAGE_ACCOUNT=REDACTED
+Environment=BLOB_CONTAINER=documents
+Environment=AZURE_SQL_SERVER=REDACTED.database.windows.net
+Environment=AZURE_SQL_DATABASE=datamanager
+Environment=POLL_INTERVAL_SECONDS=300
+Environment=PUSH_THRESHOLD_DOCS=50
+Environment=PUSH_THRESHOLD_AGE_MINUTES=15
+
+# Hardening
+ProtectSystem=strict
+ReadWritePaths=/opt/sync /mnt/dms /tmp
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

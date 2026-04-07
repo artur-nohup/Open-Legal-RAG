@@ -1,0 +1,493 @@
+# Pipeline Health Dashboard — RUP AI Search
+#
+# Comprehensive observability for the full document processing pipeline:
+#
+#   Pipeline DAG:
+#     extraction
+#       -> field_extraction (hard dep: extraction)
+#       -> chunking         (hard dep: extraction, soft dep: field_extraction)
+#          -> embedding     (hard dep: chunking)
+#             -> indexing   (hard dep: embedding, soft deps: field_extraction, anonymisation)
+#       -> anonymisation    (hard dep: extraction)
+#
+#   Supporting services:
+#     pipeline-bridge   — Azure Function that drains pipeline_queue into Storage Queues
+#     agentic-chunker   — FastAPI service for LLM-based document chunking
+#
+# Service tags (from init_sentry calls):
+#   extraction-worker, chunking-worker, field-extraction-worker,
+#   embedding-worker, anonymisation-worker, indexing-worker,
+#   pipeline-bridge, agentic-chunker
+#
+# Grid: 6 columns wide. Layout: {x, y, w, h, minH}
+
+title: "Pipeline Health"
+environment: ["dev"]
+period: "24h"
+
+widgets:
+
+  # ============================================================================
+  # ROW 0: Global KPIs (y=0, h=1)
+  # ============================================================================
+
+  - title: "Total Errors"
+    display_type: big_number
+    widget_type: error-events
+    queries:
+      - aggregates: ["count()"]
+        conditions: ""
+    layout: {x: 0, y: 0, w: 1, h: 1, minH: 1}
+
+  - title: "Transactions"
+    display_type: big_number
+    widget_type: spans
+    queries:
+      - aggregates: ["count()"]
+        conditions: "is_transaction:true"
+    layout: {x: 1, y: 0, w: 1, h: 1, minH: 1}
+
+  - title: "Failure Rate"
+    display_type: big_number
+    widget_type: spans
+    queries:
+      - aggregates: ["failure_rate()"]
+        conditions: "is_transaction:true"
+    layout: {x: 2, y: 0, w: 1, h: 1, minH: 1}
+
+  - title: "Avg Duration"
+    display_type: big_number
+    widget_type: spans
+    queries:
+      - aggregates: ["avg(span.duration)"]
+        conditions: "is_transaction:true"
+    layout: {x: 3, y: 0, w: 1, h: 1, minH: 1}
+
+  - title: "P95 Duration"
+    display_type: big_number
+    widget_type: spans
+    queries:
+      - aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true"
+    layout: {x: 4, y: 0, w: 1, h: 1, minH: 1}
+
+  - title: "P99 Duration"
+    display_type: big_number
+    widget_type: spans
+    queries:
+      - aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true"
+    layout: {x: 5, y: 0, w: 1, h: 1, minH: 1}
+
+  # ============================================================================
+  # ROW 1: Global trends (y=1, h=2)
+  # ============================================================================
+
+  - title: "Errors by Service"
+    description: "Error event count per service over time"
+    display_type: area
+    widget_type: error-events
+    queries:
+      - name: "extraction"
+        aggregates: ["count()"]
+        conditions: "service:extraction-worker"
+      - name: "chunking"
+        aggregates: ["count()"]
+        conditions: "service:chunking-worker"
+      - name: "field-extraction"
+        aggregates: ["count()"]
+        conditions: "service:field-extraction-worker"
+      - name: "embedding"
+        aggregates: ["count()"]
+        conditions: "service:embedding-worker"
+      - name: "anonymisation"
+        aggregates: ["count()"]
+        conditions: "service:anonymisation-worker"
+      - name: "indexing"
+        aggregates: ["count()"]
+        conditions: "service:indexing-worker"
+      - name: "pipeline-bridge"
+        aggregates: ["count()"]
+        conditions: "service:pipeline-bridge"
+      - name: "agentic-chunker"
+        aggregates: ["count()"]
+        conditions: "service:agentic-chunker"
+    layout: {x: 0, y: 1, w: 3, h: 2, minH: 2}
+
+  - title: "Throughput by Service (epm)"
+    description: "Events per minute for each pipeline step transaction"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "extraction"
+        aggregates: ["epm()"]
+        conditions: "is_transaction:true service:extraction-worker"
+      - name: "chunking"
+        aggregates: ["epm()"]
+        conditions: "is_transaction:true service:chunking-worker"
+      - name: "field-extraction"
+        aggregates: ["epm()"]
+        conditions: "is_transaction:true service:field-extraction-worker"
+      - name: "embedding"
+        aggregates: ["epm()"]
+        conditions: "is_transaction:true service:embedding-worker"
+      - name: "anonymisation"
+        aggregates: ["epm()"]
+        conditions: "is_transaction:true service:anonymisation-worker"
+      - name: "indexing"
+        aggregates: ["epm()"]
+        conditions: "is_transaction:true service:indexing-worker"
+    layout: {x: 3, y: 1, w: 3, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 2: Failure rates + duration comparison (y=3, h=2)
+  # ============================================================================
+
+  - title: "Failure Rate by Service"
+    description: "Transaction failure rate per worker over time"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "extraction"
+        aggregates: ["failure_rate()"]
+        conditions: "is_transaction:true service:extraction-worker"
+      - name: "chunking"
+        aggregates: ["failure_rate()"]
+        conditions: "is_transaction:true service:chunking-worker"
+      - name: "field-extraction"
+        aggregates: ["failure_rate()"]
+        conditions: "is_transaction:true service:field-extraction-worker"
+      - name: "embedding"
+        aggregates: ["failure_rate()"]
+        conditions: "is_transaction:true service:embedding-worker"
+      - name: "anonymisation"
+        aggregates: ["failure_rate()"]
+        conditions: "is_transaction:true service:anonymisation-worker"
+      - name: "indexing"
+        aggregates: ["failure_rate()"]
+        conditions: "is_transaction:true service:indexing-worker"
+    layout: {x: 0, y: 3, w: 3, h: 2, minH: 2}
+
+  - title: "Duration by Service (P50 / P95 / P99)"
+    description: "Duration percentiles for each service, sorted by throughput"
+    display_type: table
+    widget_type: spans
+    queries:
+      - columns: ["service"]
+        aggregates:
+          - "count()"
+          - "avg(span.duration)"
+          - "p50(span.duration)"
+          - "p95(span.duration)"
+          - "p99(span.duration)"
+        fields:
+          - "service"
+          - "count()"
+          - "avg(span.duration)"
+          - "p50(span.duration)"
+          - "p95(span.duration)"
+          - "p99(span.duration)"
+        conditions: "is_transaction:true"
+        orderby: "-count()"
+    layout: {x: 3, y: 3, w: 3, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 3: Extraction worker detail (y=5, h=2)
+  # ============================================================================
+
+  - title: "Extraction: Duration Percentiles"
+    description: "Extraction worker transaction duration over time"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:extraction-worker"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:extraction-worker"
+      - name: "p99"
+        aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true service:extraction-worker"
+    layout: {x: 0, y: 5, w: 3, h: 2, minH: 2}
+
+  - title: "Extraction: Span Breakdown"
+    description: "Duration of sub-operations within extraction (Tika, blob download, SQL)"
+    display_type: bar
+    widget_type: spans
+    queries:
+      - name: "Tika extract"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:extraction-worker span.op:tika.extract"
+      - name: "Blob download"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:extraction-worker span.op:blob.download"
+      - name: "DB write"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:extraction-worker span.op:db.write"
+      - name: "DB query"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:extraction-worker span.op:db.query"
+    layout: {x: 3, y: 5, w: 3, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 4: Field extraction + chunking detail (y=7, h=2)
+  # ============================================================================
+
+  - title: "Field Extraction: Duration Percentiles"
+    description: "Field extraction worker (LLM-based) duration over time"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:field-extraction-worker"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:field-extraction-worker"
+      - name: "p99"
+        aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true service:field-extraction-worker"
+    layout: {x: 0, y: 7, w: 3, h: 2, minH: 2}
+
+  - title: "Chunking: Duration Percentiles"
+    description: "Chunking worker duration over time"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:chunking-worker"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:chunking-worker"
+      - name: "p99"
+        aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true service:chunking-worker"
+    layout: {x: 3, y: 7, w: 3, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 5: Embedding + anonymisation detail (y=9, h=2)
+  # ============================================================================
+
+  - title: "Embedding: Duration Percentiles"
+    description: "Embedding worker (Voyage AI) duration over time"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:embedding-worker"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:embedding-worker"
+      - name: "p99"
+        aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true service:embedding-worker"
+    layout: {x: 0, y: 9, w: 3, h: 2, minH: 2}
+
+  - title: "Anonymisation: Duration Percentiles"
+    description: "Anonymisation worker (Azure AI Language PII + regex) duration over time"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:anonymisation-worker"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:anonymisation-worker"
+      - name: "p99"
+        aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true service:anonymisation-worker"
+    layout: {x: 3, y: 9, w: 3, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 6: Indexing detail (y=11, h=2)
+  # ============================================================================
+
+  - title: "Indexing: Duration Percentiles"
+    description: "Indexing worker (Elasticsearch bulk) duration over time"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:indexing-worker"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:indexing-worker"
+      - name: "p99"
+        aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true service:indexing-worker"
+    layout: {x: 0, y: 11, w: 3, h: 2, minH: 2}
+
+  - title: "Indexing: Span Breakdown"
+    description: "Duration of sub-operations within indexing (ES bulk, mapping, build, SQL)"
+    display_type: bar
+    widget_type: spans
+    queries:
+      - name: "ES bulk index"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:indexing-worker span.op:es.bulk"
+      - name: "ES mapping"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:indexing-worker span.op:es.mapping"
+      - name: "Build docs"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:indexing-worker span.op:es.build"
+      - name: "Load chunks"
+        aggregates: ["avg(span.duration)"]
+        conditions: "service:indexing-worker span.op:db.query"
+    layout: {x: 3, y: 11, w: 3, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 7: Pipeline Bridge (y=13, h=2)
+  # ============================================================================
+
+  - title: "Pipeline Bridge: Invocations"
+    description: "HTTP trigger + daily reconciliation invocations"
+    display_type: bar
+    widget_type: spans
+    queries:
+      - name: "bridge invocations"
+        aggregates: ["count()"]
+        conditions: "is_transaction:true service:pipeline-bridge"
+    layout: {x: 0, y: 13, w: 2, h: 2, minH: 2}
+
+  - title: "Pipeline Bridge: Duration"
+    description: "Bridge function execution duration"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:pipeline-bridge"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:pipeline-bridge"
+    layout: {x: 2, y: 13, w: 2, h: 2, minH: 2}
+
+  - title: "Pipeline Bridge: Errors"
+    description: "Errors from the pipeline bridge Azure Function"
+    display_type: area
+    widget_type: error-events
+    queries:
+      - name: "bridge errors"
+        aggregates: ["count()"]
+        conditions: "service:pipeline-bridge"
+    layout: {x: 4, y: 13, w: 2, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 8: Agentic Chunker service (y=15, h=2)
+  # ============================================================================
+
+  - title: "Agentic Chunker: Throughput"
+    description: "Requests per minute to the chunking FastAPI service"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "epm"
+        aggregates: ["epm()"]
+        conditions: "is_transaction:true service:agentic-chunker"
+    layout: {x: 0, y: 15, w: 2, h: 2, minH: 2}
+
+  - title: "Agentic Chunker: Duration"
+    description: "Response time percentiles for the chunking API"
+    display_type: line
+    widget_type: spans
+    queries:
+      - name: "p50"
+        aggregates: ["p50(span.duration)"]
+        conditions: "is_transaction:true service:agentic-chunker"
+      - name: "p95"
+        aggregates: ["p95(span.duration)"]
+        conditions: "is_transaction:true service:agentic-chunker"
+      - name: "p99"
+        aggregates: ["p99(span.duration)"]
+        conditions: "is_transaction:true service:agentic-chunker"
+    layout: {x: 2, y: 15, w: 2, h: 2, minH: 2}
+
+  - title: "Agentic Chunker: Errors"
+    description: "Errors from the agentic chunker FastAPI service"
+    display_type: area
+    widget_type: error-events
+    queries:
+      - name: "chunker errors"
+        aggregates: ["count()"]
+        conditions: "service:agentic-chunker"
+    layout: {x: 4, y: 15, w: 2, h: 2, minH: 2}
+
+  # ============================================================================
+  # ROW 9: Error tracking tables (y=17, h=3)
+  # ============================================================================
+
+  - title: "Top Unhandled Errors"
+    description: "Most frequent unhandled errors across all pipeline services"
+    display_type: table
+    widget_type: error-events
+    queries:
+      - fields:
+          - "title"
+          - "service"
+          - "count()"
+          - "count_unique(user)"
+        aggregates:
+          - "count()"
+          - "count_unique(user)"
+        columns:
+          - "title"
+          - "service"
+        conditions: "error.unhandled:true"
+        orderby: "-count()"
+    limit: 10
+    layout: {x: 0, y: 17, w: 3, h: 3, minH: 2}
+
+  - title: "Unresolved Issues"
+    description: "Open issues across all pipeline services"
+    display_type: table
+    widget_type: issue
+    queries:
+      - fields:
+          - "issue"
+          - "title"
+          - "events"
+          - "users"
+          - "assignee"
+        columns:
+          - "issue"
+          - "title"
+          - "events"
+          - "users"
+          - "assignee"
+        conditions: "is:unresolved"
+        orderby: "date"
+    layout: {x: 3, y: 17, w: 3, h: 3, minH: 2}
+
+  # ============================================================================
+  # ROW 10: Slowest transactions table (y=20, h=3)
+  # ============================================================================
+
+  - title: "Slowest Transactions (P95)"
+    description: "Pipeline step transactions ranked by P95 duration"
+    display_type: table
+    widget_type: spans
+    queries:
+      - columns: ["transaction"]
+        aggregates:
+          - "count()"
+          - "p50(span.duration)"
+          - "p95(span.duration)"
+          - "p99(span.duration)"
+          - "max(span.duration)"
+        fields:
+          - "transaction"
+          - "count()"
+          - "p50(span.duration)"
+          - "p95(span.duration)"
+          - "p99(span.duration)"
+          - "max(span.duration)"
+        conditions: "is_transaction:true"
+        orderby: "-p95(span.duration)"
+    limit: 10
+    layout: {x: 0, y: 20, w: 6, h: 3, minH: 2}

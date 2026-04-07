@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Token{{ "s" if tokens | length > 1 else "" }} Created -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>Token{{ "s" if tokens | length > 1 else "" }} Created</h1>
+
+<div class="alert alert-success">
+    <strong>Save {{ "these tokens" if tokens | length > 1 else "this token" }} now!</strong> The full token string will not be shown again.
+</div>
+
+{% for token in tokens %}
+{% if tokens | length > 1 %}<h3>Token {{ loop.index }} of {{ tokens | length }}</h3>{% endif %}
+
+<div class="token-display">
+    <code id="token-value-{{ loop.index }}">{{ token.token_string }}</code>
+    <button onclick="navigator.clipboard.writeText(document.getElementById('token-value-{{ loop.index }}').textContent)">Copy</button>
+</div>
+
+<table>
+    <tr><th>Task Scope</th><td>{{ token.task_ids | join(", ") if token.task_ids else "all tasks" }}</td></tr>
+    <tr><th>Created</th><td>{{ token.created_at[:19] }}</td></tr>
+    <tr><th>Activation Window</th><td>{{ token.activation_window_hours }} hours</td></tr>
+    <tr><th>Usage Lifetime</th><td>{{ token.usage_lifetime_hours }} hours</td></tr>
+</table>
+
+<h3>Usage</h3>
+<pre>
+# Environment variable
+export WS_TOKEN="{{ token.token_string }}"
+ws start --task my-task
+
+# CLI flag
+ws login --token "{{ token.token_string }}" --server "{{ request.app.state.client.base_url }}"
+</pre>
+
+{% if not loop.last %}<hr>{% endif %}
+{% endfor %}
+
+<a href="/tokens">&larr; Back to tokens</a>
+{% endblock %}

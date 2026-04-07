@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}New Task -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>Create Task</h1>
+
+<form action="/tasks/create" method="post">
+    <div style="margin-bottom: 1rem;">
+        <label for="task_id"><strong>Task ID</strong></label><br>
+        <input type="text" id="task_id" name="task_id" required placeholder="my-task" style="width: 100%; max-width: 400px;">
+    </div>
+    <div style="margin-bottom: 1rem;">
+        <label for="description"><strong>Description</strong></label><br>
+        <input type="text" id="description" name="description" placeholder="Brief description of the task" style="width: 100%; max-width: 400px;">
+    </div>
+    <div style="margin-bottom: 1rem;">
+        <label for="guide"><strong>Guide</strong></label><br>
+        <textarea id="guide" name="guide" rows="6" placeholder="Instructions for workers..." style="width: 100%; max-width: 400px; padding: 0.5rem 0.75rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem; font-family: inherit;"></textarea>
+    </div>
+    <div style="margin-bottom: 1rem;">
+        <label for="keywords"><strong>Keywords</strong></label><br>
+        <input type="text" id="keywords" name="keywords" placeholder="keyword1, keyword2, keyword3" style="width: 100%; max-width: 400px;">
+    </div>
+    <button type="submit">Create Task</button>
+</form>
+
+<p style="margin-top: 1.5rem;"><a href="/tasks">&larr; Back to tasks</a></p>
+{% endblock %}

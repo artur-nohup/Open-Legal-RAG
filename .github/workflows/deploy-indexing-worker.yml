@@ -1,0 +1,33 @@
+#===============================================================================
+# Deploy: Indexing Worker
+# Triggers build & deploy when application code changes.
+#===============================================================================
+
+name: "Deploy: Indexing Worker"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/indexing_worker/**'
+      - 'applications/shared/health_probe.py'
+      - 'applications/shared/pipeline_common.py'
+      - 'applications/shared/pipeline_worker.py'
+      - 'applications/shared/queue_worker.py'
+      - 'applications/shared/resource_metrics.py'
+      - 'applications/shared/sentry_config.py'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: indexing-worker
+      app-path: applications/indexing_worker
+      build-contexts: |
+        shared=applications/shared
+    secrets: inherit

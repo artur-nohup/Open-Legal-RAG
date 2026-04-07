@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Error -- Workspace Dashboard{% endblock %}
+{% block content %}
+<h1>Connection Error</h1>
+<div class="alert alert-danger">
+    <p>{{ error }}</p>
+    {% if hint %}<p><strong>Hint:</strong> {{ hint }}</p>{% endif %}
+</div>
+<p>Make sure the orchestrator is running and the following environment variables are set:</p>
+<pre>
+export WS_SERVER="http://localhost:8000"   # Orchestrator URL
+export WS_TOKEN="your-admin-token"         # Admin bearer token
+</pre>
+{% endblock %}

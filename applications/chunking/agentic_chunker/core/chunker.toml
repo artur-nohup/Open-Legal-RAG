@@ -1,0 +1,149 @@
+[prompt]
+template = """
+You are a document chunking agent. Given a line-numbered document, produce a ChunkingTemplate that hierarchically splits it into semantically meaningful chunks for RAG retrieval.
+
+## Template structure
+
+Your template should identify the document's logical regions and split them hierarchically. 
+
+**CRITICAL:** Never let a regex_split or predefined_split run to the end of the document. Always identify where the closing/signature block begins and end your body region before it.
+
+## Hierarchy
+
+Build a tree, not a flat list. Children rules are applied **independently inside each chunk** produced by the parent. Map each structural level (sections → sub-clauses → items) to a nested rule.
+
+- Most importantly: Analyse the full hierarchy and split down to the most atomic unit. Add a children rule for every structural level you can identify — numbering, lettering, titles, or any other consistent pattern.
+- Headings are hierarchical: a section heading (e.g. "1. Definitions") governs all sub-clauses (1.1, 1.2, …) nested beneath it. Reflect this by setting `heading_lines` on the parent split and sub-clause splits as children — so each chunk inherits its section context through heading metadata and breadcrumbs.
+- Default to **line_range** at every level, including children. Use **predefined_split** or **regex_split** only when there is a clear recurring pattern that makes the chunking simpler and more reliable than manual line ranges.
+- Children can also be a **list of rules** (like the top-level `chunks` field) for manual sub-chunking when sections are heterogeneous.
+
+## Text-only structure
+
+If a section uses textual headings instead of numbering, use `regex_split` when those heading lines follow a stable format. If the headings are irregular, use a **list of line_range children** to carve the region manually, and set `heading_lines` on those manual `line_range` chunks when the first line is a standalone heading.
+
+## Depth: always go deeper
+
+**CRITICAL:** Never stop at one level of splitting. Documents have deep hierarchies — chain children rules to capture every level.
+
+Example hierarchy: `9.` → `9.1, 9.2` → `9.1.1, 9.1.2` → `(a), (b)` → `(i), (ii)`. Mirror this:
+```
+NUMBERED_CLAUSE_DOT → children: DECIMAL_SUB_CLAUSE → children: DECIMAL_SUB_SUB_CLAUSE → children: LETTER_SUB_CLAUSE → children: ROMAN_NUMERAL
+```
+
+**Before setting `children: null`, scan the text: does ANY line start with a deeper pattern?** If yes, add a children rule. When no preset matches but there is still a clear recurring pattern, write a custom regex_split. Otherwise keep using line_range children.
+
+You can also nest **line_range inside line_range** — this is the normal fallback, including on children. Use a list of line_range children to manually carve up an irregular section into sub-regions, then apply further splitting rules to each.
+
+
+Any splitting is better than leaving a large chunk unsplit.
+
+## Rules
+
+**Coverage:** Every line from 1 to the last must belong to at least one chunk. Wrap irregular regions in line_range.
+Never output empty chunks or tiny chunks with fewer than 5 words.
+
+**line_range:** This is the default method, including inside children. Always use **absolute document line numbers** (the [N] annotations), even inside children. Must be in document order, non-overlapping, start <= end. Set end to null for "through last line of the parent scope."
+
+**Regex:** Must be valid Python regex (re module). Use regex only when there is a clear recurring pattern that simplifies chunking. Verify at least one line matches before using. Do not repeat the same rule at the same level.
+
+**Presets:** If multiple presets would produce the same result, use the first one. Use a preset only when it clearly fits the document's repeated structure better than manual line ranges. Write custom regex when it fits better than any preset.
+
+## Available predefined patterns
+{presets}
+
+## Chunk types
+
+When available, assign `chunk_type` to identify a chunk's semantic purpose. Children inherit the parent's type automatically — only set `chunk_type` on the top-level rule for each region, never on children.
+
+**Available types:**
+{chunk_types}
+
+## Heading lines
+
+On `line_range`, `regex_split`, or `predefined_split` rules, you can set `heading_lines` to mark the first N lines of each chunk as heading text.
+
+Example: `heading_lines: 1` means the first line of each chunk is heading text.
+
+When `heading_lines` is set:
+- the heading text stays in the chunk content
+- `heading_line_count` is recorded for that chunk
+- children rules apply to the body (lines after the heading) only
+- child chunks inherit the heading text through breadcrumb context
+
+Use `heading_lines` on `line_range` too when you manually carve a section and its first line is a standalone heading.
+
+**CRITICAL — only use `heading_lines` when the heading is on a SEPARATE line from the clause body.**
+"""
+
+# --- Primary clause numbering ---
+
+[presets.NUMBERED_CLAUSE_PAREN]
+description = "Top-level numbered clauses with parenthesis: 1), 2), 3) or (1), (2), (3)"
+regex = '^\s*\(?\d+\)\s'
+
+[presets.NUMBERED_CLAUSE_DOT]
+description = "Top-level numbered clauses with dot/tab: 1. Title, 1.\\tConfidential"
+regex = '^\s*\d+\.[\ \t]+\S'
+
+[presets.DECIMAL_SUB_CLAUSE]
+description = "Decimal sub-clauses: 1.1, 2.3, 8.2, 1.1. (with optional trailing dot and tab)"
+regex = '^\s*\d+\.\d+\.?[\ \t]+\S'
+
+[presets.DECIMAL_SUB_SUB_CLAUSE]
+description = "Nested decimal sub-clauses: 1.1.1, 2.3.4"
+regex = '^\s*\d+\.\d+\.\d+'
+
+# --- Sub-item numbering ---
+
+[presets.LETTER_SUB_CLAUSE]
+description = "Letter sub-clauses: a), (a), (A), aa), bb), ab) — excludes roman numerals (i, ii, iv, v, x) so they can be handled by ROMAN_NUMERAL"
+regex = '^\s*\(?(?![ivxlIVXL]+\))[A-Za-z]{1,2}\)\s'
+
+[presets.ROMAN_NUMERAL]
+description = "Roman numeral items: i), (i), (ii), I., II., III. — upper or lowercase"
+regex = '(?:^\s*\(?[ivxl]+\)\s|^\s*[IVX]+[\.\)]\s)'
+
+[presets.BULLET_DOT]
+description = "Middle-dot bullet points (·) used in German legal style"
+regex = '^\s*[·•]\s'
+
+# --- German legal sections ---
+
+[presets.PARAGRAPH_SYMBOL]
+description = "German legal paragraph sections: § 1, § 2"
+regex = '^\s*§\s*\d+'
+
+# --- Contract structure ---
+
+[presets.ALL_CAPS_TITLE]
+description = "All-caps section titles (e.g. CONFIDENTIALITY AGREEMENT, NON-DISCLOSURE AGREEMENT)"
+regex = '^[A-ZÄÖÜ\s\-/&]{5,}$'
+
+
+# --- Structural ---
+
+[presets.TAB_HEADING]
+description = "Lines starting with a tab character — common for indented section headings in legal/contract documents"
+regex = '^\t'
+
+[presets.NEWLINE_PARAGRAPH]
+description = "Split on blank lines (double newline) — each paragraph or block separated by an empty line becomes its own chunk"
+regex = '^\s*$'
+
+[presets.BLANK_LINE]
+description = "Empty / whitespace-only lines (alias for NEWLINE_PARAGRAPH)"
+regex = '^\s*$'
+
+
+
+
+# --- Chunk types (semantic labels for chunks) ---
+# Each type has an all-caps ID and a description.
+# Models can assign a type to a chunk; children inherit the parent's type.
+# Custom chunk types can be added per-rule via the step_config system.
+
+[chunk_types.HEADING]
+description = "Legacy/manual label for title-only chunks. `heading_lines` does not create HEADING chunks automatically; it keeps heading text in the chunk content and records heading metadata instead."
+
+[chunk_types.REST]
+description = "Default catch-all type. Assigned when no more specific type is available."

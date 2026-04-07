@@ -1,0 +1,158 @@
+name: "Release: WS CLI"
+
+on:
+  push:
+    tags:
+      - 'ws-v*'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build:
+    name: Build CLI binaries
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+          - goos: windows
+            goarch: arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          cd applications/workspace/cli
+          EXT=""
+          if [ "$GOOS" = "windows" ]; then EXT=".exe"; fi
+          go build -mod=vendor -ldflags="-s -w" -o ws-${GOOS}-${GOARCH}${EXT} .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: applications/workspace/cli/ws-*
+
+  release:
+    name: Upload to Azure Blob Storage
+    runs-on: ubuntu-latest
+    needs: build
+    environment: development
+    concurrency:
+      group: azure-deploy-dev
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: binaries
+          merge-multiple: true
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upload binaries to blob storage
+        run: |
+          for f in binaries/ws-*; do
+            echo "Uploading $(basename $f)..."
+            az storage blob upload \
+              --account-name REDACTED \
+              --container-name ws-releases \
+              --name "$(basename $f)" \
+              --file "$f" \
+              --overwrite \
+              --auth-mode login
+          done
+
+      - name: Generate and upload install scripts
+        env:
+          BLOB_BASE: "https://REDACTED.blob.core.windows.net/ws-releases"
+        run: |
+          cat > install.sh <<EOF
+          #!/bin/sh
+          set -e
+          OS=\$(uname -s | tr '[:upper:]' '[:lower:]')
+          ARCH=\$(uname -m)
+          case "\$ARCH" in
+            x86_64) ARCH="amd64" ;;
+            aarch64|arm64) ARCH="arm64" ;;
+            *) echo "Unsupported architecture: \$ARCH"; exit 1 ;;
+          esac
+          URL="${BLOB_BASE}/ws-\${OS}-\${ARCH}"
+          echo "Downloading ws for \${OS}/\${ARCH}..."
+          curl -fsSL "\$URL" -o /usr/local/bin/ws
+          chmod +x /usr/local/bin/ws
+          echo "ws installed to /usr/local/bin/ws"
+          ws --help
+          EOF
+          # Strip leading whitespace from heredoc
+          sed -i 's/^          //' install.sh
+
+          cat > install.ps1 <<'PS_EOF'
+          $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+          $url = "BLOB_BASE_PLACEHOLDER/ws-windows-${arch}.exe"
+          $dest = "$env:LOCALAPPDATA\ws\ws.exe"
+          New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+          Write-Host "Downloading ws for windows/$arch..."
+          Invoke-WebRequest -Uri $url -OutFile $dest
+          $path = [Environment]::GetEnvironmentVariable("PATH", "User")
+          if ($path -notlike "*$env:LOCALAPPDATA\ws*") {
+            [Environment]::SetEnvironmentVariable("PATH", "$path;$env:LOCALAPPDATA\ws", "User")
+          }
+          Write-Host "ws installed to $dest"
+          & $dest --help
+          PS_EOF
+          sed -i 's/^          //' install.ps1
+          sed -i "s|BLOB_BASE_PLACEHOLDER|${BLOB_BASE}|g" install.ps1
+
+          for script in install.sh install.ps1; do
+            az storage blob upload \
+              --account-name REDACTED \
+              --container-name ws-releases \
+              --name "$script" \
+              --file "$script" \
+              --overwrite \
+              --auth-mode login \
+              --content-type "text/plain"
+          done
+
+      - name: Output Summary
+        run: |
+          echo "## WS CLI Release" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Binaries uploaded to \`REDACTED/ws-releases\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Install" >> $GITHUB_STEP_SUMMARY
+          echo '```bash' >> $GITHUB_STEP_SUMMARY
+          echo 'curl -fsSL https://REDACTED.blob.core.windows.net/ws-releases/install.sh | sh' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY

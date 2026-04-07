@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Merge -- {{ task_id }}{% endblock %}
+{% block content %}
+<h1>Merge: {{ task_id }}</h1>
+
+{% if branches.branches %}
+<p>{{ branches.branches | length }} session branch(es) found:</p>
+<ul>
+    {% for b in branches.branches %}
+    <li><code>{{ b }}</code></li>
+    {% endfor %}
+</ul>
+
+<form action="/merge/{{ task_id }}" method="post">
+    <button type="submit">Merge All Branches</button>
+</form>
+{% else %}
+<p>No session branches to merge.</p>
+{% endif %}
+
+<a href="/tasks">&larr; Back to tasks</a>
+{% endblock %}

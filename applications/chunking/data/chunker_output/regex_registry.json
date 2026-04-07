@@ -1,0 +1,11 @@
+{
+  "groups": [
+    {
+      "canonical": "\\d+\\.\\s",
+      "patterns": [
+        "^\\d+\\.\\s"
+      ],
+      "usage_count": 45
+    }
+  ]
+}

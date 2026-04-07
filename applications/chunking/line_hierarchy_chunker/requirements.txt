@@ -1,0 +1,6 @@
+openai==2.24.0
+pydantic
+pydantic-settings
+fastapi
+uvicorn[standard]
+tomli; python_version < "3.11"

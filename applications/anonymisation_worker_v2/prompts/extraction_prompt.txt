@@ -1,0 +1,48 @@
+{{EXISTING_MAPPINGS}}
+
+NEW TEXT TO ANALYZE:
+{{CHUNK_TEXT}}
+
+YOUR TASK:
+Your task is to act as a high-precision extractor. You must find all PII entities in the MAIN TEXT (outside any [CONTEXT_BEFORE]/[CONTEXT_AFTER] markers) and return them in the specified JSON format.
+
+DOWNSTREAM CONTRACT – EXACT STRING MATCHING:
+- The document will be anonymized later by exact string matching against your output.
+- You MUST therefore return EVERY distinct written form that actually appears in the main text for each entity (especially COMPANY names) — verbatim, including capitalization, accents, punctuation, and spacing.
+- Do NOT invent variations that do not appear. Do NOT normalize or shorten forms. Copy the exact substring as written.
+
+CONTEXT WINDOWS:
+- Text between [CONTEXT_BEFORE]...[/CONTEXT_BEFORE] and [CONTEXT_AFTER]...[/CONTEXT_AFTER] provides surrounding document context.
+- Use context to understand who/what entities refer to, but ONLY extract entities from the main text portion.
+- If you see an entity in context that also appears in the main text, extract it from the main text.
+
+INSTRUCTIONS:
+
+1.  **Analyze the main text**: Read the text carefully, using context sections for understanding.
+
+2.  **Identify Potential Entities**: Find all specific mentions of PERSON, COMPANY, COURT, ADDRESS, LOCATION, DATE, NUMBER, AMOUNT, PRODUCT, EMAIL, PHONE, URL. **Pay special attention to capitalized shorthands defined in parentheses like ("Breva") or ("Coin4") – these ARE entities as per System Rule #1.** For COMPANY names, if multiple distinct written forms appear, output each form separately.
+    - For COURT entities, always use the exact cipher `COURT` (no suffix).
+
+3.  **For EACH entity mention you find, follow this logic:**
+    a.  **Get the `exact_text`**: Capture the entity exactly as it is written in the main text.
+    b.  **Check for Exact Duplicates**: Is this `exact_text` already present as a quoted string in the "EXISTING MAPPINGS"?
+        - **YES**: STOP! DO NOT ADD IT TO YOUR OUTPUT! Skip this entity completely and continue scanning.
+        - **NO**: This is a new string. Proceed to step c.
+    c.  **Check for Variations**: Is this new `exact_text` a variation of an entity already represented by a cipher in "EXISTING MAPPINGS"?
+        - **YES**: It's a new written form of a known entity. Add it to your JSON output with the **SAME, EXISTING cipher**. (e.g., if "Breva International S.à r.l." is already mapped to `COMPANY_B`, then the new text "Breva" is a variation and must also be mapped to `COMPANY_B`).
+        - **NO**: It is a genuinely new entity. Add it to your JSON output and assign it a **NEW cipher**.
+
+**CRITICAL RULE**: If you see "Apple Inc" in the new text and "Apple Inc" is already in EXISTING MAPPINGS as COMPANY_A: "Apple Inc", then DO NOT include "Apple Inc" in your response at all. It is already known.
+
+4.  **Format the Output**: Return ONLY the new mappings you've decided to add in the specified JSON format. If you find no new variations or genuinely new entities, return an empty `new_mappings` array.
+
+Return ONLY new mappings in this JSON format:
+{
+  "new_mappings": [
+    {"text": "exact text from document", "type": "ENTITY_TYPE", "cipher": "ENTITY_TYPE_LETTER", "is_acronym": false}
+  ]
+}
+
+IMPORTANT:
+- Use LETTERS not numbers for ciphers (PERSON_A not PERSON_1).
+- For COURT entities, always use the exact cipher `COURT` (no letter or number).

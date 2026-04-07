@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.doc_id }} — Agentic Chunker{% endblock %}
+{% block extra_styles %}
+/* ── Document view ─────────────────────────────────────────────── */
+.document-view {
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+}
+.line {
+    display: flex;
+    min-height: 1.55em;
+    align-items: stretch;
+}
+.line-number {
+    width: 3.5rem;
+    flex-shrink: 0;
+    color: #999;
+    text-align: right;
+    padding-right: 0.5rem;
+    user-select: none;
+    line-height: 1.55;
+}
+
+/* ── Depth-bar gutter ──────────────────────────────────────────── */
+/*  Each depth level is a 10 px-wide column. When a chunk is active */
+/*  at that depth, the column shows a solid coloured bar that       */
+/*  stretches the full height of the line (works with text wrapping).*/
+/*  A 3 px gap is added at chunk boundaries via margin.             */
+.depth-gutter {
+    display: flex;
+    flex-shrink: 0;
+    gap: 2px;
+    margin-right: 6px;
+}
+.depth-bar {
+    width: 8px;
+    flex-shrink: 0;
+}
+/* Gaps only on the specific depth level where a chunk starts/ends */
+/* Parent bars stay continuous even when child chunks change */
+.depth-bar.pos-first { margin-top: 6px; border-top-left-radius: 3px; border-top-right-radius: 3px; }
+.depth-bar.pos-last  { margin-bottom: 6px; border-bottom-left-radius: 3px; border-bottom-right-radius: 3px; }
+.depth-bar.pos-only  { margin-top: 6px; margin-bottom: 6px; border-radius: 3px; }
+
+/* ── Chunk boundary dividers ───────────────────────────────────── */
+/* Divider only on text area - bars stay visually continuous */
+/* Major boundary: depth-0 chunk starts (strong divider) */
+.line.boundary-major .line-text {
+    border-top: 2px solid #8b949e;
+    margin-top: 8px;
+    padding-top: 4px;
+}
+/* Minor boundary: depth-1+ chunk starts (lighter divider) */
+.line.boundary-minor .line-text {
+    border-top: 1px solid #c8d1da;
+    margin-top: 4px;
+    padding-top: 2px;
+}
+
+/* ── Line text with cumulative depth background ────────────────── */
+.line-text {
+    white-space: pre-wrap;
+    word-break: break-all;
+    flex: 1;
+    padding: 1px 0.5rem;
+    border-radius: 2px;
+}
+
+/* ── Legend ─────────────────────────────────────────────────────── */
+.template-json { background: #f8f9fa; padding: 1rem; border-radius: 4px; overflow-x: auto; font-size: 0.8rem; }
+.chunk-legend  { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; padding: 0.75rem; background: #f8f9fa; border-radius: 4px; }
+.legend-item   { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; }
+.legend-swatch { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; }
+.legend-label  { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend-lines  { color: #666; font-size: 0.7rem; }
+
+/* ── Chunk type legend ─────────────────────────────────────────── */
+.chunk-type-legend {
+    display: flex; flex-wrap: wrap; gap: 0.75rem;
+    margin-bottom: 1rem; padding: 0.75rem;
+    background: #f0fdf4; border-radius: 4px; border: 1px solid #bbf7d0;
+}
+.chunk-type-legend-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
+.chunk-type-swatch { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+.chunk-type-label { font-weight: 600; }
+.chunk-type-desc { color: #666; font-size: 0.75rem; }
+
+/* ── Chunk type indicator on lines ─────────────────────────────── */
+.chunk-type-indicator {
+    display: inline-block;
+    padding: 0 4px;
+    margin-right: 4px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    border-radius: 2px;
+    color: white;
+    vertical-align: middle;
+}
+
+/* ── Chunk type badge in table ─────────────────────────────────── */
+.chunk-type-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    border-radius: 3px;
+    color: white;
+}
+
+/* ── Depth legend ──────────────────────────────────────────────── */
+.depth-legend {
+    display: flex; flex-wrap: wrap; gap: 0.75rem;
+    margin-bottom: 1rem; padding: 0.75rem;
+    background: #f8f9fa; border-radius: 4px;
+}
+.depth-legend-item   { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
+.depth-legend-swatch { width: 10px; height: 18px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── Token Usage & Cost ───────────────────────────────────────── */
+.token-stats {
+    padding: 0.5rem 0;
+}
+.token-stat-row {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+}
+.token-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 1rem;
+    background: #f8f9fa;
+    border-radius: 6px;
+    min-width: 140px;
+}
+.token-stat.total {
+    background: #e0f2fe;
+    border: 1px solid #7dd3fc;
+}
+.token-label {
+    font-size: 0.75rem;
+    color: #6b7280;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+.token-value {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #1f2937;
+    font-family: 'SFMono-Regular', Consolas, monospace;
+}
+.token-cost {
+    font-size: 0.85rem;
+    color: #059669;
+    font-weight: 500;
+}
+.token-cost.total-cost {
+    font-weight: 700;
+    color: #047857;
+}
+.pricing-info {
+    font-size: 0.75rem;
+    color: #9ca3af;
+    padding-top: 0.5rem;
+    border-top: 1px solid #e5e7eb;
+}
+{% endblock %}
+{% block content %}
+<h1>Document: <code>{{ doc.doc_id }}</code></h1>
+
+{# ── Token Usage & Cost Card ────────────────────────────────────── #}
+{% if input_tokens is not none or output_tokens is not none %}
+<div class="card">
+    <h2>Token Usage & Cost</h2>
+    <div class="token-stats">
+        <div class="token-stat-row">
+            <div class="token-stat">
+                <span class="token-label">Input Tokens</span>
+                <span class="token-value">{{ "{:,}".format(input_tokens) if input_tokens is not none else "—" }}</span>
+                {% if input_cost is not none %}
+                <span class="token-cost">${{ "%.6f"|format(input_cost) }}</span>
+                {% endif %}
+            </div>
+            <div class="token-stat">
+                <span class="token-label">Output Tokens</span>
+                <span class="token-value">{{ "{:,}".format(output_tokens) if output_tokens is not none else "—" }}</span>
+                {% if output_cost is not none %}
+                <span class="token-cost">${{ "%.6f"|format(output_cost) }}</span>
+                {% endif %}
+            </div>
+            <div class="token-stat total">
+                <span class="token-label">Total Tokens</span>
+                <span class="token-value">{{ "{:,}".format(total_tokens) if total_tokens is not none else "—" }}</span>
+                {% if total_cost is not none %}
+                <span class="token-cost total-cost">${{ "%.6f"|format(total_cost) }}</span>
+                {% endif %}
+            </div>
+        </div>
+        {% if input_price_per_million > 0 or output_price_per_million > 0 %}
+        <div class="pricing-info">
+            Pricing: ${{ "%.2f"|format(input_price_per_million) }}/1M input, ${{ "%.2f"|format(output_price_per_million) }}/1M output
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Highlighted Text</h2>
+
+    {# ── Depth legend ────────────────────────────────────────────── #}
+    {% if max_depth >= 0 %}
+    <div class="depth-legend">
+        <strong>Depth:</strong>
+        {% for d in range(max_depth + 1) %}
+        <span class="depth-legend-item">
+            <span class="depth-legend-swatch" style="background: {{ depth_colors[d % depth_colors|length] }}; opacity: 0.55;"></span>
+            <span>Level {{ d }}</span>
+        </span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {# ── Chunk types legend ─────────────────────────────────────── #}
+    {% if chunk_types_legend %}
+    <div class="chunk-type-legend">
+        <strong>Chunk Types:</strong>
+        {% for ct in chunk_types_legend %}
+        <span class="chunk-type-legend-item">
+            <span class="chunk-type-swatch" style="background: {{ ct.color }};"></span>
+            <span class="chunk-type-label">{{ ct.type }}</span>
+            <span class="chunk-type-desc">{{ ct.description }}</span>
+        </span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+
+    {# ── Document text with depth bars + cumulative shading ──────── #}
+    <div class="document-view">
+        {% for line in annotated_lines %}
+        <div class="line{% if line.boundary_type %} boundary-{{ line.boundary_type }}{% endif %}">
+            <span class="line-number">{{ line.number }}</span>
+            <span class="depth-gutter">
+                {% for bar in line.bars %}
+                    {% if bar %}
+                        <span class="depth-bar pos-{{ bar.pos }}"
+                              style="background: {{ depth_colors[bar.depth % depth_colors|length] }};"
+                              title="Depth {{ bar.depth }}: {{ bar.hierarchy_path or 'Chunk ' ~ (bar.chunk_index + 1) }}">
+                        </span>
+                    {% else %}
+                        <span class="depth-bar"></span>
+                    {% endif %}
+                {% endfor %}
+            </span>
+            {# Stack multiple semi-transparent gradient layers so deeper = darker #}
+            {% if line.bg_layers %}
+            <span class="line-text"
+                  style="background: {% for bg in line.bg_layers %}linear-gradient({{ bg }},{{ bg }}){% if not loop.last %}, {% endif %}{% endfor %};">{% if line.chunk_type and line.boundary_type %}<span class="chunk-type-indicator" style="background: {{ chunk_type_colors.get(line.chunk_type, '#9ca3af') }};">{{ line.chunk_type }}</span>{% endif %}{{ line.text }}</span>
+            {% else %}
+            <span class="line-text">{% if line.chunk_type and line.boundary_type %}<span class="chunk-type-indicator" style="background: {{ chunk_type_colors.get(line.chunk_type, '#9ca3af') }};">{{ line.chunk_type }}</span>{% endif %}{{ line.text }}</span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card">
+    <h2>Chunking Template</h2>
+    <pre class="template-json">{{ template_json }}</pre>
+</div>
+
+<div class="card">
+    <h2>Chunks ({{ doc.chunks|length }})</h2>
+    <table>
+        <thead>
+            <tr><th>#</th><th>Lines</th><th>Depth</th><th>Type</th><th>Path</th><th>Rule</th><th>Pattern</th></tr>
+        </thead>
+        <tbody>
+        {% for chunk in doc.chunks %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ chunk.start_line }}–{{ chunk.end_line }}</td>
+                <td>{{ chunk.depth }}</td>
+                <td>
+                    {% if chunk.chunk_type %}
+                    <span class="chunk-type-badge" style="background: {{ chunk_type_colors.get(chunk.chunk_type, '#9ca3af') }};">{{ chunk.chunk_type }}</span>
+                    {% else %}
+                    <span style="color: #999;">—</span>
+                    {% endif %}
+                </td>
+                <td><code>{{ chunk.hierarchy_path }}</code></td>
+                <td>{{ chunk.rule_type }}</td>
+                <td><code>{{ chunk.pattern_used }}</code></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

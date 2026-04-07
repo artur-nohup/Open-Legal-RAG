@@ -1,0 +1,16 @@
+name: "Deploy: Index Manager"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: index-manager
+      app-path: applications/index_manager
+    secrets: inherit

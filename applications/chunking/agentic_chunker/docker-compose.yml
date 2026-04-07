@@ -1,0 +1,28 @@
+services:
+  chunker:
+    build: .
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - chunker_data:/data
+      - ./data/samples:/app/agentic_chunker/data/samples:ro
+    environment:
+      - AZURE_OPENAI_API_KEY=${AZURE_OPENAI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_API_BASE=${OPENAI_API_BASE:-}
+      - AZURE_OPENAI_ENDPOINT=${AZURE_OPENAI_ENDPOINT:-}
+      - AZURE_API_VERSION=${AZURE_API_VERSION:-2024-10-21}
+      - MODEL_NAME=${MODEL_NAME:-gpt-5.4-mini}
+      - REASONING_EFFORT=${REASONING_EFFORT:-low}
+      - BATCH_SIZE=${BATCH_SIZE:-5}
+      - MAX_OUTPUT_TOKENS=${MAX_OUTPUT_TOKENS:-100000}
+      - DATA_DIR=/data
+      - ENABLE_WEB_UI=${ENABLE_WEB_UI:-false}
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - CORS_ORIGINS=${CORS_ORIGINS:-*}
+      - REGEX_PROMOTION_THRESHOLD=${REGEX_PROMOTION_THRESHOLD:-3}
+      - REGEX_TOP_N=${REGEX_TOP_N:-10}
+
+volumes:
+  chunker_data:

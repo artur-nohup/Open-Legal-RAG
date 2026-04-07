@@ -1,0 +1,25 @@
+#===============================================================================
+# Deploy: Search Interface
+# Triggers build & deploy when application code changes.
+#===============================================================================
+
+name: "Deploy: Search Interface"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/search_interface/**'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: search-interface
+      app-path: applications/search_interface
+    secrets: inherit

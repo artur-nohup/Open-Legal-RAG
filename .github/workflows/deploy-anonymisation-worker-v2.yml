@@ -1,0 +1,34 @@
+#===============================================================================
+# Deploy: Anonymisation Worker v2
+# Triggers build & deploy when application code changes.
+#===============================================================================
+
+name: "Deploy: Anonymisation Worker v2"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/anonymisation_worker_v2/**'
+      - 'applications/shared/health_probe.py'
+      - 'applications/shared/llm_span.py'
+      - 'applications/shared/pipeline_common.py'
+      - 'applications/shared/queue_worker.py'
+      - 'applications/shared/rate_limiter.py'
+      - 'applications/shared/sentry_config.py'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: anonymisation-worker-v2
+      app-path: applications/anonymisation_worker_v2
+      build-contexts: |
+        shared=applications/shared
+      container-name: anonymisation-worker-v2
+    secrets: inherit

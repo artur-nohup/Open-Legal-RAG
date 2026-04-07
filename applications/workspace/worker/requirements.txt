@@ -1,0 +1,2 @@
+websockets>=13.0
+sentry-sdk>=2.44.0

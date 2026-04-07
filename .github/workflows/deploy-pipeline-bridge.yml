@@ -1,0 +1,26 @@
+#===============================================================================
+# Deploy: Pipeline Bridge Function
+# Triggers deployment when function code changes.
+#===============================================================================
+
+name: "Deploy: Pipeline Bridge"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/functions/pipeline_bridge/**'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-function-app.yml
+    with:
+      function-app-name: REDACTED
+      function-path: applications/functions/pipeline_bridge
+      remote-build: true
+    secrets: inherit

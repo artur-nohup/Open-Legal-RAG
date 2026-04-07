@@ -1,0 +1,10 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+websockets>=13.0
+azure-identity>=1.19.0
+azure-mgmt-appcontainers>=3.0.0
+pydantic>=2.0
+PyJWT[crypto]>=2.9.0
+python-multipart>=0.0.9
+PyYAML>=6.0
+sentry-sdk>=2.44.0

@@ -1,0 +1,30 @@
+#===============================================================================
+# Deploy: Agentic Chunker
+# Triggers build & deploy when application code changes.
+#===============================================================================
+
+name: "Deploy: Agentic Chunker"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/chunking/agentic_chunker/**'
+      - 'applications/shared/llm_span.py'
+      - 'applications/shared/resource_metrics.py'
+      - 'applications/shared/sentry_config.py'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: agentic-chunker
+      app-path: applications/chunking/agentic_chunker
+      build-contexts: |
+        shared=applications/shared
+    secrets: inherit

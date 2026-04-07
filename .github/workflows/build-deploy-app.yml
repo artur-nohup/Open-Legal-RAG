@@ -1,0 +1,119 @@
+#===============================================================================
+# Reusable Workflow: Build & Deploy Container App
+# Builds a Docker image on the runner, pushes to ACR, and updates the
+# Container App to use the new image.
+#
+# Usage: call from a per-app workflow with the required inputs.
+#===============================================================================
+
+name: Build & Deploy App
+
+on:
+  workflow_call:
+    inputs:
+      app-name:
+        description: "Name of the application (used as image name and container app name)"
+        required: true
+        type: string
+      app-path:
+        description: "Path to the application directory containing the Dockerfile"
+        required: true
+        type: string
+      acr-name:
+        description: "Azure Container Registry name"
+        required: false
+        type: string
+        default: REDACTED
+      dockerfile:
+        description: "Path to the Dockerfile (defaults to {app-path}/Dockerfile)"
+        required: false
+        type: string
+        default: ""
+      build-context:
+        description: "Docker build context directory (defaults to app-path)"
+        required: false
+        type: string
+        default: ""
+      build-contexts:
+        description: "Optional newline-delimited named BuildKit contexts (name=path)"
+        required: false
+        type: string
+        default: ""
+      container-name:
+        description: "Container name within the app (required for apps with sidecars)"
+        required: false
+        type: string
+        default: ""
+      resource-group:
+        description: "Resource group containing the Container App"
+        required: false
+        type: string
+        default: REDACTED
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy
+    runs-on: ubuntu-latest
+    environment: development
+    concurrency:
+      group: deploy-${{ inputs.app-name }}
+      cancel-in-progress: true
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to ACR
+        run: az acr login --name ${{ inputs.acr-name }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.build-context || inputs.app-path }}
+          file: ${{ inputs.dockerfile || format('{0}/Dockerfile', inputs.app-path) }}
+          build-contexts: ${{ inputs.build-contexts }}
+          push: true
+          tags: |
+            ${{ inputs.acr-name }}.azurecr.io/${{ inputs.app-name }}:${{ github.sha }}
+            ${{ inputs.acr-name }}.azurecr.io/${{ inputs.app-name }}:latest
+          cache-from: type=gha,scope=${{ inputs.app-name }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}
+
+      - name: Configure registry and update image
+        run: |
+          az containerapp registry set \
+            --name ${{ inputs.app-name }} \
+            --resource-group ${{ inputs.resource-group }} \
+            --server ${{ inputs.acr-name }}.azurecr.io \
+            --identity system
+
+          CONTAINER_NAME_FLAG=""
+          if [ -n "${{ inputs.container-name }}" ]; then
+            CONTAINER_NAME_FLAG="--container-name ${{ inputs.container-name }}"
+          fi
+          az containerapp update \
+            --name ${{ inputs.app-name }} \
+            --resource-group ${{ inputs.resource-group }} \
+            --image ${{ inputs.acr-name }}.azurecr.io/${{ inputs.app-name }}:${{ github.sha }} \
+            --set-env-vars SENTRY_RELEASE=${{ github.sha }} \
+            ${CONTAINER_NAME_FLAG}
+
+      - name: Output Summary
+        run: |
+          echo "## Deploy Complete: ${{ inputs.app-name }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image**: \`${{ inputs.acr-name }}.azurecr.io/${{ inputs.app-name }}:${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Container App**: \`${{ inputs.app-name }}\` updated" >> $GITHUB_STEP_SUMMARY

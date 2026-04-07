@@ -1,0 +1,8 @@
+azure-storage-queue>=12.9.0
+azure-identity>=1.15.0
+pyodbc>=5.1.0
+openai==2.24.0
+pydantic
+pydantic-settings
+greenery
+sentry-sdk>=2.44.0

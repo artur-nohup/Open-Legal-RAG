@@ -1,0 +1,25 @@
+#===============================================================================
+# Deploy: Search MCP Server
+# Triggers build & deploy when MCP server code changes.
+#===============================================================================
+
+name: "Deploy: Search MCP"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/search_mcp/**'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: search-mcp
+      app-path: applications/search_mcp
+    secrets: inherit

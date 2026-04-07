@@ -1,0 +1,7 @@
+azure-storage-queue>=12.9.0
+azure-identity>=1.15.0
+pyodbc>=5.1.0
+elasticsearch>=8.12.0
+py3langid>=0.3.0
+sentry-sdk>=2.44.0
+tenacity>=8.2.0

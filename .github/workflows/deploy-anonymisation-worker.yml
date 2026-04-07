@@ -1,0 +1,29 @@
+#===============================================================================
+# Deploy: Anonymisation Worker
+# Triggers build & deploy when application code changes.
+#===============================================================================
+
+name: "Deploy: Anonymisation Worker"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications/anonymisation_worker/**'
+      - 'applications/shared/**'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/build-deploy-app.yml
+    with:
+      app-name: anonymisation-worker
+      app-path: applications/anonymisation_worker
+      build-context: .
+      dockerfile: applications/anonymisation_worker/Dockerfile
+      container-name: anonymisation-worker
+    secrets: inherit

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Merge Result -- {{ task_id }}{% endblock %}
+{% block content %}
+<h1>Merge Result: {{ task_id }}</h1>
+
+<div class="cards">
+    <div class="card"><h3>Total</h3><p class="stat">{{ result.total }}</p></div>
+    <div class="card"><h3>Succeeded</h3><p class="stat">{{ result.succeeded }}</p></div>
+    <div class="card"><h3>Conflicts</h3><p class="stat">{{ result.conflicts }}</p></div>
+    <div class="card"><h3>Errors</h3><p class="stat">{{ result.errors }}</p></div>
+</div>
+
+{% if result.results %}
+<table>
+    <thead>
+        <tr><th>Branch</th><th>Strategy</th><th>Success</th><th>Message</th></tr>
+    </thead>
+    <tbody>
+        {% for r in result.results %}
+        <tr>
+            <td><code>{{ r.branch }}</code></td>
+            <td>{{ r.strategy }}</td>
+            <td>
+                {% if r.success %}
+                <span class="badge badge-ready">yes</span>
+                {% else %}
+                <span class="badge badge-failed">no</span>
+                {% endif %}
+            </td>
+            <td>{{ r.message[:200] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<a href="/merge/{{ task_id }}">&larr; Back</a>
+{% endblock %}

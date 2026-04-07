@@ -1,0 +1,45 @@
+# Workspace System Guide
+
+You are working in an isolated workspace. Your changes are tracked in git
+and merged when the session ends.
+
+## Directory Structure
+- skills/    (read — instructions and procedures)
+- memories/  (read/write — facts and knowledge you've learned)
+- reference/ (read-only — reference documentation)
+
+## Skills (instructions — mostly read-only)
+Skills define HOW to do things: templates, workflows, procedures.
+Each skill is a markdown file with YAML frontmatter:
+
+  ---
+  name: skill-name
+  description: When and how to use this skill.
+  tags: [tag1, tag2]
+  ---
+  <instructions>
+
+## Memories (knowledge — you create these)
+Memories capture FACTS: user preferences, project conventions, decisions.
+Each memory should be atomic (one topic per file):
+
+  ---
+  name: memory-name
+  description: What this memory captures.
+  tags: [preferences]
+  ---
+  <optional elaboration>
+
+Create memories with: search new memory <name>
+Then edit the file to fill in description, tags, and content.
+
+## Commands
+- search query <text>     Search across all indexed files
+- search new skill <name> Create a skill skeleton
+- search new memory <name> Create a memory skeleton
+- search validate         Validate all skills and memories
+
+## Conventions
+- File names are kebab-case and must match the 'name' field
+- Keep memories atomic: one insight per file
+- Use tags for organization

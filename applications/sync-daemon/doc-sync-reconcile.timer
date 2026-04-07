@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily reconciliation at 03:00 CET
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Europe/Berlin
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Documents — Agentic Chunker{% endblock %}
+{% block content %}
+<h1>Processed Documents</h1>
+{% if documents %}
+<table>
+    <thead>
+        <tr><th>Document ID</th><th>Created</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    {% for doc in documents %}
+        <tr>
+            <td><code>{{ doc.doc_id }}</code></td>
+            <td>{{ doc.created or "Unknown" }}</td>
+            <td><a href="/ui/documents/{{ doc.doc_id }}">View</a></td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No documents processed yet. Use <code>POST /process</code> to process a document.</p>
+{% endif %}
+{% endblock %}

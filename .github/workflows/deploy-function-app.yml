@@ -1,0 +1,85 @@
+#===============================================================================
+# Reusable Workflow: Deploy Azure Function App
+# Installs Python deps and deploys via Azure/functions-action.
+# Supports both Consumption and Flex Consumption plans.
+#
+# Usage: call from a per-function workflow with the required inputs.
+#===============================================================================
+
+name: Deploy Function App
+
+on:
+  workflow_call:
+    inputs:
+      function-app-name:
+        description: "Name of the Azure Function App"
+        required: true
+        type: string
+      function-path:
+        description: "Path to the function app directory"
+        required: true
+        type: string
+      python-version:
+        description: "Python version to use"
+        required: false
+        type: string
+        default: "3.11"
+      remote-build:
+        description: "Enable Azure remote build (recommended for Flex Consumption Python apps)"
+        required: false
+        type: boolean
+        default: true
+      resource-group:
+        description: "Resource group containing the Function App"
+        required: false
+        type: string
+        default: REDACTED
+
+jobs:
+  deploy:
+    name: Deploy Function
+    runs-on: ubuntu-latest
+    environment: development
+    concurrency:
+      group: deploy-${{ inputs.function-app-name }}
+      cancel-in-progress: true
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python (local build only)
+        if: ${{ inputs.remote-build == false }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install dependencies (local build only)
+        if: ${{ inputs.remote-build == false }}
+        run: |
+          cd ${{ inputs.function-path }}
+          pip install --target=".python_packages/lib/site-packages" -r requirements.txt
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy Function App
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ inputs.function-app-name }}
+          package: ${{ inputs.function-path }}
+          remote-build: ${{ inputs.remote-build }}
+
+      - name: Output Summary
+        run: |
+          echo "## Deploy Complete: ${{ inputs.function-app-name }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Function App**: \`${{ inputs.function-app-name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Source**: \`${{ inputs.function-path }}\`" >> $GITHUB_STEP_SUMMARY
